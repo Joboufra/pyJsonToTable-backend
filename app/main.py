@@ -50,17 +50,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+def escape_html(value):
+    """json2table no escapa los textos: sin esto, el HTML de un JSON llegaría activo al cliente.
+
+    "&" se deja como está para no escapar dos veces lo que el frontend ya envía escapado.
+    """
+    if isinstance(value, str):
+        return value.replace("<", "&lt;").replace(">", "&gt;")
+    if isinstance(value, list):
+        return [escape_html(item) for item in value]
+    if isinstance(value, dict):
+        return {escape_html(key): escape_html(item) for key, item in value.items()}
+    return value
+
 @app.post("/api/pyJson2table/", tags=["Convertir JSON a HTML"])
 def json2table(json_data: Union[dict, list] = Body(...,example={"person":{"name":"John Doe","age":30,"address":{"street":"123 Main Street","city":"Exampleville","zip_code":"12345"},"emails":["john.doe@example.com","j.doe@example.net"]},"items":[{"id":1,"name":"Item 1","price":10.99},{"id":2,"name":"Item 2","price":20.49}]}), authorized: bool = Depends(validate_api_key)):
     logger.info("Recibida petición en /api/pyJson2table/")
     try:
         if isinstance(json_data, list):
             json_data = {"data": json_data}
-        html_table = convert(json_data, build_direction="LEFT_TO_RIGHT", table_attributes={"style": "width:100%", "class": "table table-striped"})
+        html_table = convert(escape_html(json_data), build_direction="LEFT_TO_RIGHT", table_attributes={"style": "width:100%", "class": "table table-striped"})
         logger.info("Petición procesada con éxito")
         return {"html": html_table}
     except Exception as e:
         logger.error(f"Error convirtiendo JSON a tabla: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="No se ha podido convertir el JSON")
 
 logging.basicConfig(level=logging.INFO)
