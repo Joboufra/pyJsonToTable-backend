@@ -17,9 +17,19 @@ jobs:
           source venv/bin/activate
           pip install -r requirements.txt
       - name: Crear archivo config.py
+        env:
+          API_KEY: ${{ secrets.API_KEY }}
+          API_KEY_NAME: ${{ secrets.API_KEY_NAME }}
         run: |
-          echo "API_KEY = "${{ secrets.API_KEY }}"" > app/config.py
-          echo "API_KEY_NAME = "${{ secrets.API_KEY_NAME }}"" >> app/config.py
+          python3 - <<'EOF' > app/config.py
+          import os
+          for name in ("API_KEY", "API_KEY_NAME"):
+              value = os.environ[name].strip().strip("\\\"'")
+              assert value, f"Falta el secreto {name}"
+              print(f"{name} = {value!r}")
+          EOF
+      - name: Comprobar que la API arranca
+        run: venv/bin/python -c "import app.main"
   deploy:
     runs-on: self-hosted
     needs: build
